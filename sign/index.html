@@ -62,7 +62,7 @@ async function seal(C,obj){
   window.clr=()=>{strokes=[];x.clearRect(0,0,cv.width,cv.height)};
   let busy=false;
   window.done=async()=>{if(busy)return;const mm=$('msg');if(!$('ok').checked){mm.textContent='Please tick “I agree”.';return}
-    const nm=$('nm').value.trim();if(!nm){mm.textContent='Please type your full name.';return}if(!strokes.length){mm.textContent='Please sign in the box.';return}
+    const nm=$('nm').value.trim();if(!nm){mm.textContent='Please type your full name.';return}let len=0,pts=0;strokes.forEach(s=>{pts+=s.length;for(let k=1;k<s.length;k++)len+=Math.hypot(s[k][0]-s[k-1][0],s[k][1]-s[k-1][1])});if(pts<8||len<80){mm.textContent='Please sign in the box with your full signature.';return}
     busy=true;$('go').disabled=true;$('go').textContent='Sending…';
     const path=step=>strokes.map(s=>'M'+s.filter((p,k)=>k%step===0||k===s.length-1).map(p=>p.join(' ')).join('L')).join('');
     const t=new Date().toISOString();
