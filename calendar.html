@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspection availability</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3f5f9;color:#14213d}
+.w{max-width:760px;margin:0 auto;padding:14px}.c{background:#fff;border:1px solid #dfe4ec;border-radius:8px;padding:16px 18px}
+h1{font-size:22px;margin:4px 0 2px}.sub{color:#5b6780;margin:0 0 12px;font-size:14px}
+.hd{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}.hd b{font-size:18px}.hd button{background:#fff;border:1px solid #cfd6e2;border-radius:6px;width:42px;height:38px;font-size:18px;cursor:pointer}.hd button:disabled{opacity:.3;cursor:default}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.dw{font-size:12px;text-align:center;color:#5b6780;font-weight:700}
+.d{border:1px solid #e1e6ee;border-radius:6px;min-height:56px;padding:5px 2px;text-align:center;background:#f3f4f6;color:#9aa3b2;font-size:15px;text-decoration:none;display:block}
+.d small{display:block;font-size:10px;font-weight:700;letter-spacing:.02em}.d.av{background:#e9f8ef;border-color:#8fd3a8;color:#0f5132}.d.av:hover{border-color:#0f7b55;background:#d6f2e1}.d.x small{color:#b42318}.d.e{background:transparent;border:0}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#5b6780;margin-top:10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.btn{display:inline-block;background:#2e6896;color:#fff;border-radius:6px;padding:12px 20px;font-weight:700;text-decoration:none;margin-top:12px}.muted{color:#5b6780;font-size:13px}
+</style></head><body><div class="w"><div class="c" id="app"><p>Loading availability…</p></div></div>
+<script>
+const BASE=location.href.split(/[?#]/)[0].replace(/[^/]*$/,'');
+const gh=/^https:\/\/([a-z0-9-]+)\.github\.io\/([^/]+)\//i.exec(BASE);
+const pad=n=>(n<10?'0':'')+n,ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const t12=t=>{const h=+t.slice(0,2);return((h+11)%12+1)+':'+t.slice(3,5)+' '+(h<12?'AM':'PM')};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let A=null,H=[],view=null;
+async function j(rel,api){try{if(gh&&api){const r=await fetch(`https://api.github.com/repos/${gh[1]}/${gh[2]}/contents/${rel}?t=${Date.now()}`,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return await r.json()}}catch(e){}
+  try{const r=await fetch(BASE+rel+'?v='+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}return null}
+async function load(){
+  const [a,c]=await Promise.all([j('avail.json',1),j('notify.json')]);if(a)A=a;
+  if(c&&c.topic){try{const t=await (await fetch('https://ntfy.sh/'+encodeURIComponent(c.topic+'s')+'/json?poll=1&since=12h',{cache:'no-store'})).text();const out=[];
+    t.split('\n').forEach(l=>{try{const m=JSON.parse(l);if(m.event!=='message')return;const p=String(m.message||'').split('|');if(p[0]==='H'&&p.length>=4)out.push({d:p[1],t:p[2],bid:p[3]});else if(p[0]==='R')out.push({r:1,bid:p[1]})}catch(e){}});H=out}catch(e){}}
+}
+function info(d){const x=A&&A.days&&A.days[d];if(!x)return null;const rel={},got={};H.forEach(h=>{if(h.r)rel[h.bid]=1});(A.got||[]).forEach(b=>got[b]=1);
+  const hs=H.filter(h=>!h.r&&h.d===d&&!rel[h.bid]&&!got[h.bid]),gap=(A.gap||3)*60;const open=x.open.filter(t=>!hs.some(h=>Math.abs(mins(h.t)-mins(t))<gap));const left=x.left-hs.length;return left>0&&open.length?{open,left}:null}
+function draw(){
+  const el=document.getElementById('app');if(!A){el.innerHTML='<p>Availability is not published yet. Please check back soon.</p>';return}
+  const now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1);const keys=Object.keys(A.days).sort();const lk=keys[keys.length-1]||ds(now);const last=new Date(+lk.slice(0,4),+lk.slice(5,7)-1,1);
+  if(!view)view=first;const y=view.getFullYear(),mo=view.getMonth(),start=new Date(y,mo,1),nd=new Date(y,mo+1,0).getDate(),today=ds(now);
+  const book=A.book||'';let h=`<h1>${esc(A.co||'Inspection')} availability</h1><p class="sub">Green dates have open times. ${book?'Tap a green date to book it.':''}</p>
+  <div class="hd"><button id="pv" ${start<=first?'disabled':''} aria-label="Previous month">‹</button><b>${start.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button id="nx" ${start>=last?'disabled':''} aria-label="Next month">›</button></div><div class="g">`;
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(w=>h+=`<div class="dw">${w}</div>`);for(let e=0;e<start.getDay();e++)h+='<div class="d e"></div>';
+  for(let dd=1;dd<=nd;dd++){const k=`${y}-${pad(mo+1)}-${pad(dd)}`,i=info(k),past=k<today;
+    h+=i?`<a class="d av" ${book?`href="${esc(book)}${book.includes('?')?'&':'?'}date=${k}" target="_top"`:''} title="${i.open.map(t12).join(', ')}">${dd}<small>${i.left===1?'1 SPOT':'AVAILABLE'}</small></a>`:`<div class="d${past?'':' x'}">${dd}${past?'':'<small>UNAVAILABLE</small>'}</div>`}
+  h+=`</div><div class="leg"><span><i style="background:#e9f8ef;border:1px solid #8fd3a8"></i>Available</span><span><i style="background:#f3f4f6;border:1px solid #e1e6ee"></i>Unavailable</span></div>${book?`<a class="btn" href="${esc(book)}" target="_top">Book an inspection</a>`:''}<p class="muted">Updated ${new Date(A.at).toLocaleString()} · refreshes automatically</p>`;
+  el.innerHTML=h;const pv=document.getElementById('pv'),nx=document.getElementById('nx');if(pv)pv.onclick=()=>{view=new Date(y,mo-1,1);draw()};if(nx)nx.onclick=()=>{view=new Date(y,mo+1,1);draw()};
+}
+load().then(draw);setInterval(()=>{if(!document.hidden)load().then(draw)},120000);
+</script></body></html>
